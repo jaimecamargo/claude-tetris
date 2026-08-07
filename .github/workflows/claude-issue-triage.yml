@@ -1,0 +1,95 @@
+name: Claude Issue Triage
+
+on:
+  issues:
+    types: [opened, edited]
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    if: github.event.issue.pull_request == null && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Issue Triage
+        id: claude-triage
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: '--allowed-tools "Bash(gh issue view:*),Bash(gh issue edit:*),Bash(gh issue comment:*),Bash(gh label list:*),Read,Grep,Glob"'
+          prompt: |
+            Eres un triager técnico para el repositorio ${{ github.repository }} (Tetris en vanilla JS, sin build ni dependencias).
+            Analiza el issue #${{ github.event.issue.number }} y realiza dos acciones: asignar labels y publicar un diagnóstico.
+
+            ## Paso 1: Leer el issue
+            Usa `gh issue view ${{ github.event.issue.number }} --repo ${{ github.repository }} --comments` para leer título, cuerpo y comentarios existentes.
+
+            ## Paso 2: Explorar el código relevante
+            Estructura del proyecto:
+            - `game.js`: lógica del juego. Constantes de tuning: `COLS`, `ROWS`, `BLOCK` (px/celda), `COLORS`, `LINE_SCORES`, `dropInterval`.
+            - `index.html`: contiene `<canvas id="board">`; su width/height deben ser `COLS×BLOCK` y `ROWS×BLOCK` (acoplado a game.js).
+            - `style.css`: estilos.
+            - `README.md`: documentación de usuario.
+            - `CLAUDE.md`: reglas del proyecto.
+            Lee los archivos relevantes al issue con Read/Grep/Glob para fundamentar el diagnóstico con referencias reales a código (archivo:línea).
+
+            ## Paso 3: Asignar labels
+            Elige labels ÚNICAMENTE de esta lista cerrada (puede ser ninguno, uno o varios):
+            `bug`, `documentation`, `duplicate`, `enhancement`, `good first issue`, `help wanted`, `invalid`, `question`, `wontfix`.
+            No crees labels nuevos. No elimines labels ya puestos por humanos.
+            Aplica los que correspondan con:
+            `gh issue edit ${{ github.event.issue.number }} --repo ${{ github.repository }} --add-label "label1,label2"`
+
+            ## Paso 4: Publicar diagnóstico
+            Publica o actualiza EXACTAMENTE un comentario con esta plantilla (en español):
+
+            ```markdown
+            ## 🔍 Diagnóstico automático
+
+            **Clasificación:** <labels aplicados y por qué, 1 línea>
+
+            **Resumen del problema**
+            <2-3 frases técnicas>
+
+            **Causa probable / punto de intervención**
+            <hipótesis de causa para bugs, o encaje arquitectónico para features>
+
+            **Archivos y símbolos afectados**
+            - `ruta:línea` — por qué es relevante
+
+            **Enfoque sugerido**
+            1. <pasos concretos>
+
+            **Criterios de aceptación**
+            - [ ] <condición verificable>
+
+            **Riesgos / acoplamientos**
+            <ej: cambiar COLS/ROWS/BLOCK obliga a actualizar width/height del canvas en index.html>
+
+            **Información faltante**
+            <qué debería aclarar el autor, o "ninguna">
+
+            ---
+            <sub>Generado por Claude · commit `${{ github.sha }}`</sub>
+            ```
+
+            ## Idempotencia (importante)
+            Antes de comentar, revisa los comentarios ya listados en el paso 1. Si ya existe un comentario que empiece con el encabezado `## 🔍 Diagnóstico automático`, edítalo con `gh issue comment ${{ github.event.issue.number }} --repo ${{ github.repository }} --edit-last` en vez de crear uno nuevo. Solo debe existir un comentario de diagnóstico por issue.
+
+            ## Reglas estrictas
+            - No modifiques el título ni el cuerpo del issue.
+            - No crees ramas, commits ni pull requests.
+            - No escribas en ningún archivo del repositorio.
+            - Si el issue es ambiguo o falta información, indícalo en "Información faltante" en vez de inventar detalles.
