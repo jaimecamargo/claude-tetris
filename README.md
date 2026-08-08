@@ -42,6 +42,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Selector de skins visuales** (Retro / Neón / Pastel / Pixel) que cambia el aspecto del tablero y la vista previa al instante, sin recargar la página, con la elección guardada en `localStorage`.
 
 ---
 
@@ -97,7 +98,7 @@ El juego se compone de tres archivos que cooperan:
 Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
-- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
+- Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza, un selector `SKIN` y la lista de controles.
 - Un overlay para los estados **PAUSA** y **GAME OVER**.
 
 ### 2. `style.css`
@@ -178,6 +179,34 @@ Algunos parámetros fáciles de tunear en `game.js`:
 | `dropInterval` | Velocidad inicial de caída en ms         | `1000`                |
 
 > Si cambias `COLS`, `ROWS` o `BLOCK`, recuerda ajustar también `width` y `height` del `<canvas id="board">` en `index.html` para que coincida (`COLS × BLOCK` × `ROWS × BLOCK`).
+
+### Skins visuales
+
+El selector `SKIN` del panel lateral permite cambiar el aspecto del tablero y de la vista previa sin recargar la página. Está definido en `game.js` mediante el objeto `SKINS`, donde cada entrada tiene la forma:
+
+```js
+SKINS.nombre = {
+  label: 'Texto del <option>',
+  colors: [...],            // paleta de 9 posiciones (índice 0 = null)
+  background(ctx, w, h) {}, // opcional: pinta un fondo antes de la rejilla
+  drawBlock(ctx, x, y, colorIndex, size, alpha) {}, // dibuja un bloque
+};
+```
+
+`drawBlock` (la función global usada por el resto del juego) es un *dispatcher* que delega en `SKINS[currentSkin].drawBlock(...)`, así que su firma pública nunca cambia y el resto del código no necesita saber qué skin está activa.
+
+Skins incluidas:
+
+- **Retro** — el aspecto clásico original (por defecto).
+- **Neón** — paleta saturada con resplandor (`shadowBlur`) sobre un tablero negro.
+- **Pastel** — paleta suave con esquinas redondeadas (`roundRect`, con *fallback* a `fillRect` si el navegador no lo soporta).
+- **Pixel** — la paleta clásica con una textura de parches semitransparentes para simular pixel art.
+
+Para añadir un skin nuevo basta con agregar una entrada a `SKINS` con `label` y `drawBlock` (y opcionalmente `colors`/`background`); el `<select>` se rellena automáticamente a partir de `Object.entries(SKINS)`, así que no hace falta tocar `index.html`.
+
+La elección se guarda en `localStorage` bajo la clave `tetris-skin` y se restaura al recargar.
+
+> **Nota:** la skin **Neón** fuerza un tablero negro (`background` propio) independientemente del tema claro/oscuro elegido con el botón 🌙/☀️. El resto de la interfaz (paneles, overlays, etc.) sigue respondiendo al tema normalmente.
 
 ---
 

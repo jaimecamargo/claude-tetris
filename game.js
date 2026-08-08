@@ -42,11 +42,14 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeToggle = document.getElementById('theme-toggle');
+const skinSelect = document.getElementById('skin-select');
 
 const THEME_KEY = 'tetris-theme';
+const SKIN_KEY = 'tetris-skin';
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 let gridLineColor = '#22222e';
+let currentSkin = 'retro';
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -64,6 +67,36 @@ themeToggle.addEventListener('click', () => {
   localStorage.setItem(THEME_KEY, nextTheme);
   applyTheme(nextTheme);
 });
+
+function applySkin(name) {
+  currentSkin = Object.prototype.hasOwnProperty.call(SKINS, name) ? name : 'retro';
+  if (skinSelect) skinSelect.value = currentSkin;
+  // redraw immediately: the rAF loop may be stopped (paused or game over)
+  if (board && current && next) {
+    draw();
+    drawNext();
+  }
+}
+
+function initSkin() {
+  if (skinSelect && !skinSelect.options.length) {
+    for (const [key, { label }] of Object.entries(SKINS)) {
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = label;
+      skinSelect.appendChild(option);
+    }
+  }
+  const saved = localStorage.getItem(SKIN_KEY);
+  applySkin(saved);
+}
+
+if (skinSelect) {
+  skinSelect.addEventListener('change', () => {
+    localStorage.setItem(SKIN_KEY, skinSelect.value);
+    applySkin(skinSelect.value);
+  });
+}
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -179,16 +212,129 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
+const SKINS = {
+  retro: {
+    label: 'Retro',
+    colors: COLORS,
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      if (!colorIndex) return;
+      const color = this.colors[colorIndex];
+      context.globalAlpha = alpha ?? 1;
+      context.fillStyle = color;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      // highlight
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+      context.globalAlpha = 1;
+    },
+  },
+  neon: {
+    label: 'Neón',
+    colors: [
+      null,
+      '#00e5ff', // I
+      '#ffea00', // O
+      '#e040fb', // T
+      '#00e676', // S
+      '#ff1744', // Z
+      '#2979ff', // J
+      '#ff9100', // L
+      '#b0bec5', // N
+    ],
+    background(context, w, h) {
+      context.save();
+      context.fillStyle = '#000000';
+      context.fillRect(0, 0, w, h);
+      context.restore();
+    },
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      if (!colorIndex) return;
+      const color = this.colors[colorIndex];
+      context.globalAlpha = alpha ?? 1;
+      context.shadowBlur = 12;
+      context.shadowColor = color;
+      context.fillStyle = color;
+      context.fillRect(x * size + 2, y * size + 2, size - 4, size - 4);
+      // reset glow immediately so it never bleeds onto grid lines or the next block
+      context.shadowBlur = 0;
+      context.shadowColor = 'transparent';
+      context.globalAlpha = 1;
+    },
+  },
+  pastel: {
+    label: 'Pastel',
+    colors: [
+      null,
+      '#a8dee6', // I
+      '#f5e2a8', // O
+      '#d8b8e0', // T
+      '#b8dfc0', // S
+      '#f0b6b6', // Z
+      '#b6cdf0', // J
+      '#f2cda0', // L
+      '#cfc8c2', // N
+    ],
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      if (!colorIndex) return;
+      const color = this.colors[colorIndex];
+      const px = x * size + 2;
+      const py = y * size + 2;
+      const w = size - 4;
+      const h = size - 4;
+      const radius = Math.min(size * 0.22, w / 2, h / 2);
+      context.globalAlpha = alpha ?? 1;
+      context.fillStyle = color;
+      if (typeof context.roundRect === 'function') {
+        context.beginPath();
+        context.roundRect(px, py, w, h, radius);
+        context.fill();
+      } else {
+        context.fillRect(px, py, w, h);
+      }
+      // soft top highlight
+      context.fillStyle = 'rgba(255,255,255,0.35)';
+      if (typeof context.roundRect === 'function') {
+        context.beginPath();
+        context.roundRect(px, py, w, Math.max(3, h * 0.25), radius);
+        context.fill();
+      } else {
+        context.fillRect(px, py, w, Math.max(3, h * 0.25));
+      }
+      context.globalAlpha = 1;
+    },
+  },
+  pixel: {
+    label: 'Pixel',
+    colors: COLORS,
+    drawBlock(context, x, y, colorIndex, size, alpha) {
+      if (!colorIndex) return;
+      const color = this.colors[colorIndex];
+      const px = x * size + 1;
+      const py = y * size + 1;
+      const w = size - 2;
+      const h = size - 2;
+      context.globalAlpha = alpha ?? 1;
+      context.fillStyle = color;
+      context.fillRect(px, py, w, h);
+      // pixel-art texture: a few fixed semi-transparent patches
+      const patch = Math.max(2, Math.floor(size / 8));
+      context.fillStyle = 'rgba(255,255,255,0.2)';
+      context.fillRect(px + patch * 0.5, py + patch * 0.5, patch, patch);
+      context.fillStyle = 'rgba(0,0,0,0.18)';
+      context.fillRect(px + w - patch * 1.5, py + h - patch * 1.5, patch, patch);
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(px + w - patch * 1.5, py + patch * 0.5, patch, patch);
+      context.globalAlpha = 1;
+    },
+  },
+};
+
+function resolveSkin() {
+  return SKINS[currentSkin] || SKINS.retro;
+}
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
-  if (!colorIndex) return;
-  const color = COLORS[colorIndex];
-  context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  resolveSkin().drawBlock(context, x, y, colorIndex, size, alpha);
 }
 
 function drawGrid() {
@@ -210,6 +356,8 @@ function drawGrid() {
 
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const skin = resolveSkin();
+  if (skin.background) skin.background(ctx, canvas.width, canvas.height);
   drawGrid();
 
   // board
@@ -233,6 +381,8 @@ function draw() {
 function drawNext() {
   const NB = 30;
   nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  const skin = resolveSkin();
+  if (skin.background) skin.background(nextCtx, nextCanvas.width, nextCanvas.height);
   const shape = next.shape;
   const offX = Math.floor((4 - shape[0].length) / 2);
   const offY = Math.floor((4 - shape.length) / 2);
@@ -326,4 +476,5 @@ document.addEventListener('keydown', e => {
 restartBtn.addEventListener('click', init);
 
 initTheme();
+initSkin();
 init();
