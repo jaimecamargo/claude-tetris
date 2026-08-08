@@ -42,6 +42,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Tabla de records local**: guarda el top 5 de puntuaciones en `localStorage`, visible en la pantalla de inicio y en la pantalla de Game Over, con nombre de jugador, mejor combo y máximo de líneas eliminadas de golpe.
 
 ---
 
@@ -137,6 +138,27 @@ init()
 ```
 
 Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara `endGame()` y se muestra el overlay de **Game Over**.
+
+El juego ya no arranca automáticamente: al cargar la página se muestra la **pantalla de inicio**
+(`showStart()`), con la tabla de records y el botón **Jugar**, que es quien llama a `init()`.
+
+---
+
+## Records
+
+El top 5 de puntuaciones se guarda en `localStorage` bajo la clave `tetris-highscores`, como un
+array JSON de entradas `{ name, score, lines, level, maxCombo, maxLinesAtOnce, date }` ordenado
+por `score` descendente.
+
+- **Pantalla de inicio**: muestra la tabla de records (o "Sin records todavía" si está vacía) y
+  ofrece **Borrar records** (pide confirmación antes de vaciar `localStorage`).
+- **Game Over**: muestra el mejor combo (`maxCombo`, rachas de piezas consecutivas que limpian al
+  menos una línea) y el máximo de líneas eliminadas de una sola vez (`maxLinesAtOnce`). Si la
+  puntuación entra en el top 5, se ofrece un campo para introducir el nombre del jugador y
+  guardarla; la fila recién insertada se resalta en la tabla.
+- La lectura de `localStorage` valida que el contenido sea un array de entradas bien formadas
+  (por si hay datos corruptos de una versión anterior u otra pestaña); si no lo es, se trata como
+  "sin records".
 
 ---
 

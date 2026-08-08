@@ -51,7 +51,23 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
+        <p id="overlay-stats"></p>
+        <div id="overlay-scores" class="scores"></div>
+        <div id="save-row" class="hidden">
+          <input id="player-name" type="text" maxlength="12" placeholder="Tu nombre" aria-label="Tu nombre" />
+          <button id="save-score-btn">Guardar</button>
+        </div>
         <button id="restart-btn">Reiniciar</button>
+      </div>
+    </div>
+
+    <div id="start-overlay" class="overlay">
+      <div class="overlay-box">
+        <p id="start-title">TETRIS</p>
+        <span class="label">RECORDS</span>
+        <div id="start-scores" class="scores"></div>
+        <button id="play-btn">Jugar</button>
+        <button id="reset-scores-btn">Borrar records</button>
       </div>
     </div>
   </div>
